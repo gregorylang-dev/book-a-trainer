@@ -1,5 +1,44 @@
 export type LocationType = 'home' | 'gym';
 
+export type AuthProvider = 'google' | 'microsoft' | 'meta';
+export type UserRole = 'client' | 'trainer';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl?: string;
+  provider: AuthProvider;
+  role: UserRole;
+  trainerId?: string;
+}
+
+export interface ValidatedLocation {
+  formattedAddress: string;
+  placeId?: string;
+  lat?: number;
+  lng?: number;
+  locationType: LocationType;
+  validatedBy: 'google-maps' | 'fallback';
+}
+
+export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled';
+
+export interface Appointment {
+  id: string;
+  clientId: string;
+  clientName: string;
+  trainerId: string;
+  trainerName: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm (24h)
+  durationMinutes: number;
+  location: ValidatedLocation;
+  sessionType: string;
+  notes?: string;
+  status: AppointmentStatus;
+}
+
 export interface Trainer {
   id: string;
   name: string;
@@ -53,6 +92,7 @@ export interface Message {
   sessionProposal?: {
     date: string;
     time: string;
+    durationMinutes?: number;
     location: string;
     status: 'pending' | 'accepted' | 'declined';
   };
@@ -82,5 +122,32 @@ export interface Subscription {
   assignedTrainerId?: string;
 }
 
+export type CredentialStatus = 'verified' | 'pending_review' | 'expiring_soon';
+
+export interface TrainerCredentialDoc {
+  id: string;
+  trainerId: string;
+  title: string;
+  issuingOrg: string;
+  credentialNumber: string;
+  issueDate: string;
+  expirationDate: string;
+  fileName: string;
+  fileType: string;
+  fileSizeLabel: string;
+  fileDataUrl?: string;
+  status: CredentialStatus;
+  uploadedAt: string;
+}
+
 export type PlatformMode = 'ios' | 'android' | 'web';
-export type AppTab = 'search' | 'vetting' | 'plans' | 'messages' | 'admin';
+export type AppTab =
+  | 'search'
+  | 'vetting'
+  | 'plans'
+  | 'client'
+  | 'trainer'
+  | 'credentials'
+  | 'messages'
+  | 'admin'
+  | 'loggedout';

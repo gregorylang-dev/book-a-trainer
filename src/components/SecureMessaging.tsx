@@ -12,39 +12,70 @@ import {
   Sparkles,
   Clock,
   ChevronLeft,
+  ChevronRight,
+  ChevronDown,
   CalendarCheck2,
   ThumbsUp,
-  AlertCircle
+  AlertCircle,
+  Trash2
 } from 'lucide-react';
-import { Trainer, Message } from '../types';
+import { Trainer, Message, Appointment, AuthUser, PlatformMode, ValidatedLocation } from '../types';
+import { LocationAutocompleteInput } from './LocationAutocompleteInput';
 
 interface SecureMessagingProps {
   trainers: Trainer[];
+  platformMode?: PlatformMode;
   activeTrainerId: string;
   onSelectTrainer: (id: string) => void;
   messages: Record<string, Message[]>;
   onSendMessage: (trainerId: string, text: string, options?: Partial<Message>) => void;
+  onDeleteMessage?: (trainerId: string, messageId: string) => void;
   userZip: string;
+  authUser: AuthUser;
+  onCreateAppointment?: (appointment: Appointment) => void;
 }
 
 export const SecureMessaging: React.FC<SecureMessagingProps> = ({
   trainers,
+  platformMode = 'web',
   activeTrainerId,
   onSelectTrainer,
   messages,
   onSendMessage,
-  userZip
+  onDeleteMessage,
+  userZip,
+  authUser,
+  onCreateAppointment
 }) => {
+  const isMobile = platformMode !== 'web';
   const [inputText, setInputText] = useState('');
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
-  const [proposedDate, setProposedDate] = useState('Tomorrow');
-  const [proposedTime, setProposedTime] = useState('6:00 PM');
+  const [proposedDate, setProposedDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [proposedTime, setProposedTime] = useState('18:00');
+  const [proposedDuration, setProposedDuration] = useState(60);
   const [proposedLocType, setProposedLocType] = useState<'home' | 'gym'>('home');
-  const [proposedLocDetails, setProposedLocDetails] = useState(`My Home in ${userZip}`);
+  const [proposedValidatedLoc, setProposedValidatedLoc] = useState<ValidatedLocation | null>(null);
+  const [proposalError, setProposalError] = useState<string | null>(null);
   const [mobileConversationView, setMobileConversationView] = useState(false);
+  const [showQuickActionsMenu, setShowQuickActionsMenu] = useState(false);
+  const quickActionsRef = useRef<HTMLDivElement>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (quickActionsRef.current && !quickActionsRef.current.contains(event.target as Node)) {
+        setShowQuickActionsMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   const activeTrainer = trainers.find((t) => t.id === activeTrainerId) || trainers[0];
   const activeThread = (activeTrainer ? messages[activeTrainer.id] : []) || [];
@@ -81,31 +112,66 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
   const handleSendProposal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTrainer) return;
+    setProposalError(null);
 
-    const locLabel = proposedLocType === 'home' ? `Home: ${proposedLocDetails}` : `Gym: ${proposedLocDetails}`;
-    const text = `📅 Session Proposal: ${proposedDate} at ${proposedTime} (${locLabel})`;
+    if (!proposedValidatedLoc) {
+      setProposalError('Please select a Google Maps validated location from the dropdown.');
+      return;
+    }
+
+    const locLabel = `${proposedLocType === 'home' ? 'Home' : 'Gym'}: ${proposedValidatedLoc.formattedAddress}`;
+    const text = `📅 Session Proposal: ${proposedDate} at ${proposedTime} (${proposedDuration} min • ${locLabel})`;
 
     onSendMessage(activeTrainer.id, text, {
       sessionProposal: {
         date: proposedDate,
         time: proposedTime,
+        durationMinutes: proposedDuration,
         location: locLabel,
         status: 'pending'
       }
     });
 
+    if (onCreateAppointment) {
+      onCreateAppointment({
+        id: 'apt-' + Date.now(),
+        clientId: authUser.role === 'client' ? authUser.id : 'client-alex',
+        clientName: authUser.role === 'client' ? authUser.name : 'Alex Rivera',
+        trainerId: activeTrainer.id,
+        trainerName: activeTrainer.name,
+        date: proposedDate,
+        startTime: proposedTime,
+        durationMinutes: proposedDuration,
+        location: { ...proposedValidatedLoc, locationType: proposedLocType },
+        sessionType: 'Scheduled via Messaging',
+        status: 'scheduled'
+      });
+    }
+
+    setProposedValidatedLoc(null);
     setShowScheduleModal(false);
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-3 sm:py-4 h-[calc(100vh-140px)] min-h-[580px] max-h-[820px] flex flex-col">
+    <div
+      className={
+        isMobile
+          ? 'w-full px-2 py-2 h-[640px] flex flex-col'
+          : 'w-full max-w-6xl mx-auto px-2 sm:px-4 py-3 sm:py-4 h-[calc(100vh-140px)] min-h-[580px] max-h-[820px] flex flex-col'
+      }
+    >
       {/* Container with conversations list and active chat */}
       <div className="flex-1 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex relative">
         {/* Left / Sidebar: Conversations Thread List */}
         <aside
-          className={`w-full md:w-80 bg-slate-950 border-r border-slate-800 flex flex-col shrink-0 ${
-            mobileConversationView ? 'hidden md:flex' : 'flex'
-          }`}
+          aria-label="Conversations"
+          className={
+            isMobile
+              ? `${mobileConversationView ? 'hidden' : 'flex'} w-full bg-slate-950 flex-col flex-1`
+              : `w-full md:w-80 bg-slate-950 border-r border-slate-800 flex flex-col shrink-0 ${
+                  mobileConversationView ? 'hidden md:flex' : 'flex'
+                }`
+          }
         >
           {/* Header */}
           <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
@@ -175,6 +241,7 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
                       {lastMsg ? lastMsg.text : 'Start chatting with ' + trainer.name}
                     </p>
                   </div>
+                  <ChevronRight className={`w-4 h-4 text-slate-600 self-center shrink-0 ${isMobile ? '' : 'md:hidden'}`} />
                 </button>
               );
             })}
@@ -184,58 +251,114 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
         {/* Right / Main: Active Chat Pane */}
         {activeTrainer ? (
           <main
-            className={`flex-1 flex flex-col bg-slate-900 overflow-hidden ${
-              !mobileConversationView ? 'hidden md:flex' : 'flex'
-            }`}
+            aria-label="Active conversation"
+            className={
+              isMobile
+                ? `${!mobileConversationView ? 'hidden' : 'flex'} flex-1 w-full flex-col bg-slate-900 overflow-hidden`
+                : `flex-1 flex flex-col bg-slate-900 overflow-hidden ${
+                    !mobileConversationView ? 'hidden md:flex' : 'flex'
+                  }`
+            }
           >
-            {/* Active Trainer Header */}
-            <div className="p-3 sm:p-3.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2.5">
-                {/* Mobile Back to Threads */}
-                <button
-                  id="btn-back-to-threads"
-                  onClick={() => setMobileConversationView(false)}
-                  className="md:hidden p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
+            {/* Active Trainer Header — vertically stacked on mobile, horizontal on web */}
+            {isMobile ? (
+              <div className="p-3 bg-slate-950/80 border-b border-slate-800 flex flex-col gap-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    id="btn-back-to-threads"
+                    type="button"
+                    onClick={() => setMobileConversationView(false)}
+                    className="flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Chats</span>
+                  </button>
 
-                <div className="relative">
-                  <img
-                    src={activeTrainer.avatarUrl}
-                    alt={activeTrainer.name}
-                    className="w-10 h-10 rounded-full object-cover border border-slate-700"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950" />
+                  <button
+                    id="btn-open-schedule-modal"
+                    type="button"
+                    onClick={() => setShowScheduleModal(true)}
+                    className="flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all shadow-sm shrink-0"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Propose Session</span>
+                  </button>
                 </div>
 
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm sm:text-base font-bold text-white">{activeTrainer.name}</h3>
-                    <span className="hidden sm:inline text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-semibold">
-                      Verified Coach
-                    </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <img
+                      src={activeTrainer.avatarUrl}
+                      alt={activeTrainer.name}
+                      className="w-10 h-10 rounded-full object-cover border border-slate-700"
+                    />
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950" />
                   </div>
-                  <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                    <span>Meets: {activeTrainer.locationsSupported.map((l) => l === 'home' ? 'Home' : 'Gym').join(' & ')}</span>
-                    <span>•</span>
-                    <span>ZIP {activeTrainer.primaryZip}</span>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-sm font-bold text-white truncate">{activeTrainer.name}</h3>
+                      <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded font-semibold">
+                        Verified Coach
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">
+                      Meets: {activeTrainer.locationsSupported.map((l) => (l === 'home' ? 'Home' : 'Gym')).join(' & ')} • ZIP {activeTrainer.primaryZip}
+                    </div>
                   </div>
                 </div>
               </div>
+            ) : (
+              <div className="p-3 sm:p-3.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  {/* Mobile Back to Threads (narrow web viewport) */}
+                  <button
+                    id="btn-back-to-threads"
+                    type="button"
+                    onClick={() => setMobileConversationView(false)}
+                    className="flex md:hidden items-center gap-0.5 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Chats</span>
+                  </button>
 
-              {/* Action Buttons in Header */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  id="btn-open-schedule-modal"
-                  onClick={() => setShowScheduleModal(true)}
-                  className="flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all shadow-sm"
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Propose Session</span>
-                </button>
+                  <div className="relative">
+                    <img
+                      src={activeTrainer.avatarUrl}
+                      alt={activeTrainer.name}
+                      className="w-10 h-10 rounded-full object-cover border border-slate-700"
+                    />
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950" />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm sm:text-base font-bold text-white">{activeTrainer.name}</h3>
+                      <span className="hidden sm:inline text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-semibold">
+                        Verified Coach
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                      <span>Meets: {activeTrainer.locationsSupported.map((l) => l === 'home' ? 'Home' : 'Gym').join(' & ')}</span>
+                      <span>•</span>
+                      <span>ZIP {activeTrainer.primaryZip}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action Buttons in Header */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    id="btn-open-schedule-modal"
+                    onClick={() => setShowScheduleModal(true)}
+                    className="flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all shadow-sm"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Propose Session</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Encryption notice banner */}
             <div className="bg-slate-950/40 border-b border-slate-800/60 px-3 py-1.5 flex items-center justify-center gap-1.5 text-[11px] text-slate-400 text-center">
@@ -300,10 +423,21 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
                       <p>{msg.text}</p>
                     </div>
 
-                    <div className="flex items-center gap-1 mt-1 text-[10px] text-slate-500 px-1">
+                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-slate-500 px-1">
                       <span>{msg.timestamp}</span>
                       {isUser && (
                         <CheckCheck className="w-3 h-3 text-emerald-400 inline" />
+                      )}
+                      {onDeleteMessage && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMessage(activeTrainer.id, msg.id)}
+                          aria-label="Delete message"
+                          title="Delete message"
+                          className="p-0.5 rounded text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       )}
                     </div>
                   </div>
@@ -312,39 +446,102 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Quick Action Suggestion Chips */}
-            <div className="bg-slate-950/80 px-3 py-1.5 border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto text-[11px] text-slate-300">
-              <span className="text-slate-500 uppercase tracking-wider text-[9px] font-bold shrink-0">
-                Quick Actions:
-              </span>
-              <button
-                id="btn-quick-home"
-                onClick={() => setShowLocationPicker(true)}
-                className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
-              >
-                <Home className="w-3 h-3 text-emerald-400" />
-                <span>Share Home Address</span>
-              </button>
-              <button
-                id="btn-quick-gym"
-                onClick={() => {
-                  const gymChoice = activeTrainer.preferredGyms?.[0] || 'Local Equinox / Crunch';
-                  handleQuickLocationShare('gym', gymChoice);
-                }}
-                className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
-              >
-                <Dumbbell className="w-3 h-3 text-teal-400" />
-                <span>Suggest Gym Meeting</span>
-              </button>
-              <button
-                id="btn-quick-schedule"
-                onClick={() => setShowScheduleModal(true)}
-                className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
-              >
-                <Calendar className="w-3 h-3 text-amber-400" />
-                <span>Schedule Session</span>
-              </button>
-            </div>
+            {/* Quick Actions — Dropdown on mobile, inline chips on web */}
+            {isMobile ? (
+              <div ref={quickActionsRef} className="relative bg-slate-950/80 px-3 py-2 border-t border-slate-800">
+                <button
+                  id="btn-mobile-quick-actions"
+                  type="button"
+                  onClick={() => setShowQuickActionsMenu((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Quick Actions</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform ${
+                      showQuickActionsMenu ? 'rotate-180 text-emerald-400' : ''
+                    }`}
+                  />
+                </button>
+
+                {showQuickActionsMenu && (
+                  <div className="absolute left-3 right-3 bottom-full mb-1.5 z-40 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-800 animate-fadeIn">
+                    <button
+                      id="btn-quick-home"
+                      type="button"
+                      onClick={() => {
+                        setShowQuickActionsMenu(false);
+                        setShowLocationPicker(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                    >
+                      <Home className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Share Home Address</span>
+                    </button>
+                    <button
+                      id="btn-quick-gym"
+                      type="button"
+                      onClick={() => {
+                        setShowQuickActionsMenu(false);
+                        const gymChoice = activeTrainer.preferredGyms?.[0] || 'Local Equinox / Crunch';
+                        handleQuickLocationShare('gym', gymChoice);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                    >
+                      <Dumbbell className="w-4 h-4 text-teal-400 shrink-0" />
+                      <span>Suggest Gym Meeting</span>
+                    </button>
+                    <button
+                      id="btn-quick-schedule"
+                      type="button"
+                      onClick={() => {
+                        setShowQuickActionsMenu(false);
+                        setShowScheduleModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                    >
+                      <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Schedule Session</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-slate-950/80 px-3 py-1.5 border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto text-[11px] text-slate-300">
+                <span className="text-slate-500 uppercase tracking-wider text-[9px] font-bold shrink-0">
+                  Quick Actions:
+                </span>
+                <button
+                  id="btn-quick-home"
+                  onClick={() => setShowLocationPicker(true)}
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                >
+                  <Home className="w-3 h-3 text-emerald-400" />
+                  <span>Share Home Address</span>
+                </button>
+                <button
+                  id="btn-quick-gym"
+                  onClick={() => {
+                    const gymChoice = activeTrainer.preferredGyms?.[0] || 'Local Equinox / Crunch';
+                    handleQuickLocationShare('gym', gymChoice);
+                  }}
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                >
+                  <Dumbbell className="w-3 h-3 text-teal-400" />
+                  <span>Suggest Gym Meeting</span>
+                </button>
+                <button
+                  id="btn-quick-schedule"
+                  onClick={() => setShowScheduleModal(true)}
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                >
+                  <Calendar className="w-3 h-3 text-amber-400" />
+                  <span>Schedule Session</span>
+                </button>
+              </div>
+            )}
 
             {/* Message Input Bar */}
             <form
@@ -437,44 +634,58 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
             </div>
 
             <form onSubmit={handleSendProposal} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-300 mb-1">Target Day</label>
-                <select
-                  value={proposedDate}
-                  onChange={(e) => setProposedDate(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl p-2 focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="Tomorrow">Tomorrow</option>
-                  <option value="Thursday">Thursday</option>
-                  <option value="Saturday Morning">Saturday Morning</option>
-                  <option value="Next Monday">Next Monday</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-300 mb-1">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={proposedDate}
+                    onChange={(e) => setProposedDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl p-2 focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-300 mb-1">Start Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={proposedTime}
+                    onChange={(e) => setProposedTime(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl p-2 focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-300 mb-1">Session Time</label>
-                <select
-                  value={proposedTime}
-                  onChange={(e) => setProposedTime(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl p-2 focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="7:00 AM (Early Bird)">7:00 AM (Early Bird)</option>
-                  <option value="9:30 AM">9:30 AM</option>
-                  <option value="12:00 PM (Lunch Break)">12:00 PM (Lunch Break)</option>
-                  <option value="5:30 PM">5:30 PM</option>
-                  <option value="6:30 PM (Post-Work)">6:30 PM (Post-Work)</option>
-                </select>
+                <label className="block font-semibold text-slate-300 mb-1">Duration</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[30, 45, 60, 75, 90, 120].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setProposedDuration(mins)}
+                      className={`py-1.5 rounded-xl border font-semibold transition-colors ${
+                        proposedDuration === mins
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : 'bg-slate-950 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      {mins} min
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-300 mb-1">Meeting Location</label>
+                <label className="block font-semibold text-slate-300 mb-1">
+                  Meeting Location (Google Maps Validated)
+                </label>
                 <div className="grid grid-cols-2 gap-2 mb-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setProposedLocType('home');
-                      setProposedLocDetails(`My Residence in ZIP ${userZip}`);
-                    }}
+                    onClick={() => setProposedLocType('home')}
                     className={`p-2 rounded-xl border flex items-center justify-center gap-1.5 font-semibold ${
                       proposedLocType === 'home'
                         ? 'bg-emerald-500 text-slate-950 border-emerald-400'
@@ -486,10 +697,7 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setProposedLocType('gym');
-                      setProposedLocDetails(activeTrainer.preferredGyms?.[0] || 'Local Equinox');
-                    }}
+                    onClick={() => setProposedLocType('gym')}
                     className={`p-2 rounded-xl border flex items-center justify-center gap-1.5 font-semibold ${
                       proposedLocType === 'gym'
                         ? 'bg-emerald-500 text-slate-950 border-emerald-400'
@@ -501,21 +709,28 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({
                   </button>
                 </div>
 
-                <input
-                  type="text"
-                  value={proposedLocDetails}
-                  onChange={(e) => setProposedLocDetails(e.target.value)}
-                  placeholder="Address or Gym Name"
-                  className="w-full bg-slate-950 border border-slate-700 text-white rounded-xl p-2 focus:ring-1 focus:ring-emerald-500"
+                <LocationAutocompleteInput
+                  id="messaging-proposal-location"
+                  value={proposedValidatedLoc}
+                  onChange={setProposedValidatedLoc}
+                  locationType={proposedLocType}
+                  onLocationTypeSuggested={setProposedLocType}
                 />
               </div>
+
+              {proposalError && (
+                <div className="bg-red-500/10 border border-red-500/30 p-2 rounded-xl text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{proposalError}</span>
+                </div>
+              )}
 
               <div className="pt-2">
                 <button
                   type="submit"
                   className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl shadow transition-all"
                 >
-                  Send Proposal to Coach {activeTrainer.name.split(' ')[0]}
+                  Send Proposal &amp; Add to Calendar
                 </button>
               </div>
             </form>

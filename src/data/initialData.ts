@@ -1,4 +1,268 @@
-import { Trainer, Plan, Message } from '../types';
+import { Trainer, Plan, Message, Appointment, Subscription, TrainerCredentialDoc } from '../types';
+
+export const INITIAL_CREDENTIAL_DOCS: TrainerCredentialDoc[] = [
+  {
+    id: 'cred-1',
+    trainerId: 'tr-1',
+    title: 'Certified Strength & Conditioning Specialist (CSCS)',
+    issuingOrg: 'NSCA',
+    credentialNumber: 'NSCA-7249182',
+    issueDate: '2024-03-15',
+    expirationDate: '2027-03-15',
+    fileName: 'Marcus_Vance_NSCA_CSCS.pdf',
+    fileType: 'application/pdf',
+    fileSizeLabel: '412 KB',
+    status: 'verified',
+    uploadedAt: '2024-03-18'
+  },
+  {
+    id: 'cred-2',
+    trainerId: 'tr-1',
+    title: 'Performance Enhancement Specialization (PES)',
+    issuingOrg: 'NASM',
+    credentialNumber: 'NASM-908314',
+    issueDate: '2025-01-10',
+    expirationDate: '2027-01-10',
+    fileName: 'NASM_PES_Accreditation.pdf',
+    fileType: 'application/pdf',
+    fileSizeLabel: '285 KB',
+    status: 'verified',
+    uploadedAt: '2025-01-12'
+  },
+  {
+    id: 'cred-3',
+    trainerId: 'tr-1',
+    title: 'Adult & Pediatric CPR / AED Certification',
+    issuingOrg: 'American Red Cross',
+    credentialNumber: 'ARC-441209',
+    issueDate: '2025-02-01',
+    expirationDate: '2027-02-01',
+    fileName: 'RedCross_CPR_AED_Card.png',
+    fileType: 'image/png',
+    fileSizeLabel: '198 KB',
+    status: 'verified',
+    uploadedAt: '2025-02-02'
+  }
+];
+
+function formatOffsetDate(daysFromToday: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export const DEFAULT_CLIENT_SUBSCRIPTION: Subscription = {
+  planId: 'pro-8',
+  planName: 'Pro Momentum',
+  price: 250,
+  sessionsRemaining: 5,
+  totalSessions: 8,
+  status: 'active',
+  startDate: 'Nov 1, 2026',
+  renewalDate: 'Dec 1, 2026',
+  paymentMethod: {
+    brand: 'visa',
+    last4: '4242'
+  },
+  assignedTrainerId: 'tr-1'
+};
+
+export const INITIAL_APPOINTMENTS: Appointment[] = [
+  // Completed sessions for Alex Rivera (Client) — counts toward "Used"
+  {
+    id: 'apt-101',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(-9),
+    startTime: '08:00',
+    durationMinutes: 60,
+    location: {
+      formattedAddress: '452 Linden Terrace, Beverly Hills, CA 90210',
+      placeId: 'fb-2',
+      lat: 34.0736,
+      lng: -118.4004,
+      locationType: 'home',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Strength & Hypertrophy',
+    notes: 'Upper body progressive overload + core stability.',
+    status: 'completed'
+  },
+  {
+    id: 'apt-102',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(-5),
+    startTime: '17:30',
+    durationMinutes: 60,
+    location: {
+      formattedAddress: 'Equinox Beverly Hills, 9601 Wilshire Blvd, Beverly Hills, CA 90210',
+      placeId: 'fb-1',
+      lat: 34.0672,
+      lng: -118.4045,
+      locationType: 'gym',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Athletic Conditioning',
+    notes: 'Sled pushes, trap-bar deadlifts, and mobility cool-down.',
+    status: 'completed'
+  },
+  {
+    id: 'apt-103',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(-2),
+    startTime: '09:00',
+    durationMinutes: 45,
+    location: {
+      formattedAddress: '452 Linden Terrace, Beverly Hills, CA 90210',
+      placeId: 'fb-2',
+      lat: 34.0736,
+      lng: -118.4004,
+      locationType: 'home',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Mobility & Posture',
+    notes: 'Thoracic mobility and shoulder prehab.',
+    status: 'completed'
+  },
+  // Upcoming sessions for Alex Rivera + additional clients on Marcus Vance's calendar
+  {
+    id: 'apt-201',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(0),
+    startTime: '17:00',
+    durationMinutes: 60,
+    location: {
+      formattedAddress: '452 Linden Terrace, Beverly Hills, CA 90210',
+      placeId: 'fb-2',
+      lat: 34.0736,
+      lng: -118.4004,
+      locationType: 'home',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Strength & Hypertrophy',
+    notes: 'Bring kettlebells & suspension straps for patio setup.',
+    status: 'scheduled'
+  },
+  {
+    id: 'apt-202',
+    clientId: 'client-maya',
+    clientName: 'Maya Lin',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(0),
+    startTime: '10:30',
+    durationMinutes: 45,
+    location: {
+      formattedAddress: 'Equinox Beverly Hills, 9601 Wilshire Blvd, Beverly Hills, CA 90210',
+      placeId: 'fb-1',
+      lat: 34.0672,
+      lng: -118.4045,
+      locationType: 'gym',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Athletic Conditioning',
+    notes: 'Meet by main turf area.',
+    status: 'scheduled'
+  },
+  {
+    id: 'apt-203',
+    clientId: 'client-devon',
+    clientName: 'Devon Brooks',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(1),
+    startTime: '07:30',
+    durationMinutes: 60,
+    location: {
+      formattedAddress: '1880 Ocean Blvd #4B, Santa Monica, CA 90401',
+      placeId: 'fb-3',
+      lat: 34.0108,
+      lng: -118.4935,
+      locationType: 'home',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Functional Strength',
+    notes: 'Condo gym on 2nd floor — check in at front desk.',
+    status: 'scheduled'
+  },
+  {
+    id: 'apt-204',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(2),
+    startTime: '18:00',
+    durationMinutes: 75,
+    location: {
+      formattedAddress: 'Equinox Beverly Hills, 9601 Wilshire Blvd, Beverly Hills, CA 90210',
+      placeId: 'fb-1',
+      lat: 34.0672,
+      lng: -118.4045,
+      locationType: 'gym',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Lower Body Power & Core',
+    notes: 'Extended 75-min barbell & hip mobility session.',
+    status: 'scheduled'
+  },
+  {
+    id: 'apt-205',
+    clientId: 'client-alex',
+    clientName: 'Alex Rivera',
+    trainerId: 'tr-2',
+    trainerName: 'Elena Rostova',
+    date: formatOffsetDate(5),
+    startTime: '11:00',
+    durationMinutes: 60,
+    location: {
+      formattedAddress: 'Chelsea Piers Fitness, 60 Chelsea Piers, New York, NY 10011',
+      placeId: 'fb-5',
+      lat: 40.7465,
+      lng: -74.0082,
+      locationType: 'gym',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Pilates & Core Stability',
+    notes: 'Travel session while visiting NYC.',
+    status: 'scheduled'
+  },
+  {
+    id: 'apt-206',
+    clientId: 'client-jordan',
+    clientName: 'Jordan Patel',
+    trainerId: 'tr-1',
+    trainerName: 'Marcus Vance',
+    date: formatOffsetDate(4),
+    startTime: '14:00',
+    durationMinutes: 90,
+    location: {
+      formattedAddress: "Gold's Gym Venice, 360 Hampton Dr, Venice, CA 90291",
+      placeId: 'fb-4',
+      lat: 33.9962,
+      lng: -118.4773,
+      locationType: 'gym',
+      validatedBy: 'fallback'
+    },
+    sessionType: 'Hypertrophy & Form Assessment',
+    notes: 'Full 90-min movement screen and strength block.',
+    status: 'scheduled'
+  }
+];
 
 export const INITIAL_PLANS: Plan[] = [
   {

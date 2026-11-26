@@ -13,11 +13,12 @@ import {
   CheckCircle2,
   AlertTriangle
 } from 'lucide-react';
-import { Plan, Subscription, Trainer } from '../types';
+import { Plan, PlatformMode, Subscription, Trainer } from '../types';
 import { INITIAL_PLANS } from '../data/initialData';
 import { StripeCheckoutModal } from './StripeCheckoutModal';
 
 interface PlansPricingPageProps {
+  platformMode?: PlatformMode;
   activeSubscription: Subscription | null;
   onUpdateSubscription: (sub: Subscription | null) => void;
   trainers: Trainer[];
@@ -25,11 +26,13 @@ interface PlansPricingPageProps {
 }
 
 export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
+  platformMode = 'web',
   activeSubscription,
   onUpdateSubscription,
   trainers,
   preSelectedTrainerId
 }) => {
+  const isMobile = platformMode !== 'web';
   const [selectedPlanForStripe, setSelectedPlanForStripe] = useState<Plan | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
@@ -43,14 +46,20 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-8 animate-fadeIn">
+    <div
+      className={
+        isMobile
+          ? 'w-full px-3 py-4 space-y-5 animate-fadeIn overflow-x-hidden'
+          : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-8 animate-fadeIn'
+      }
+    >
       {/* Header Banner */}
       <div className="text-center space-y-2 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider">
           <Zap className="w-3.5 h-3.5" />
           <span>Flexible Monthly Training Plans</span>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+        <h1 className={isMobile ? 'text-xl font-extrabold text-white tracking-tight' : 'text-2xl sm:text-4xl font-extrabold text-white tracking-tight'}>
           Simple, Transparent Monthly Tiers
         </h1>
         <p className="text-xs sm:text-sm text-slate-300">
@@ -60,8 +69,8 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
 
       {/* Active Subscription Status Banner if user is subscribed */}
       {activeSubscription && (
-        <div className="bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-lg">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className={`bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-500/40 rounded-2xl shadow-lg ${isMobile ? 'p-4' : 'p-4 sm:p-5'}`}>
+          <div className={isMobile ? 'flex flex-col gap-3' : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4'}>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -69,20 +78,20 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
                   Your Current Active Membership
                 </span>
               </div>
-              <h3 className="text-xl font-bold text-white">
+              <h3 className={isMobile ? 'text-lg font-bold text-white' : 'text-xl font-bold text-white'}>
                 {activeSubscription.planName} (${activeSubscription.price}/month)
               </h3>
               <p className="text-xs text-slate-300">
                 You have <strong className="text-emerald-400 font-bold">{activeSubscription.sessionsRemaining}</strong> of {activeSubscription.totalSessions} sessions remaining this billing period.
               </p>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 pt-1">
                 <span>Next auto-renewal: {activeSubscription.renewalDate}</span>
                 <span>•</span>
                 <span className="capitalize">Card: {activeSubscription.paymentMethod.brand} •••• {activeSubscription.paymentMethod.last4}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className={isMobile ? 'flex flex-col gap-2 w-full' : 'flex items-center gap-2 shrink-0'}>
               <button
                 id="btn-use-session"
                 onClick={() => {
@@ -94,7 +103,7 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
                   }
                 }}
                 disabled={activeSubscription.sessionsRemaining <= 0}
-                className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow"
+                className={`bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow ${isMobile ? 'w-full' : ''}`}
               >
                 Log Session Used (-1)
               </button>
@@ -102,7 +111,7 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
               <button
                 id="btn-manage-sub"
                 onClick={() => setShowCancelConfirm(true)}
-                className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700 transition-colors"
+                className={`bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700 transition-colors ${isMobile ? 'w-full' : ''}`}
               >
                 Cancel Subscription
               </button>
@@ -110,7 +119,7 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
           </div>
 
           {showCancelConfirm && (
-            <div className="mt-3 p-3 bg-red-950/40 border border-red-500/40 rounded-xl flex items-center justify-between gap-2 text-xs text-red-300">
+            <div className={`mt-3 p-3 bg-red-950/40 border border-red-500/40 rounded-xl flex gap-2 text-xs text-red-300 ${isMobile ? 'flex-col' : 'items-center justify-between'}`}>
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
                 <span>Are you sure you want to cancel your recurring monthly membership?</span>
@@ -134,8 +143,8 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
         </div>
       )}
 
-      {/* Pricing Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* Pricing Cards Grid — vertically stacked on mobile, 3-col grid on web */}
+      <div className={isMobile ? 'grid grid-cols-1 gap-5' : 'grid grid-cols-1 md:grid-cols-3 gap-6'}>
         {INITIAL_PLANS.map((plan) => {
           const isPro = plan.popular;
           const isCurrentActive = activeSubscription?.planId === plan.id;
@@ -144,9 +153,11 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
             <div
               key={plan.id}
               id={`pricing-card-${plan.id}`}
-              className={`relative rounded-3xl p-6 flex flex-col justify-between transition-all ${
+              className={`relative rounded-3xl flex flex-col justify-between transition-all ${
+                isMobile ? 'p-5' : 'p-6'
+              } ${
                 isPro
-                  ? 'bg-gradient-to-b from-slate-850 via-slate-900 to-slate-900 border-2 border-emerald-500 shadow-2xl shadow-emerald-950/40 scale-102'
+                  ? `bg-gradient-to-b from-slate-850 via-slate-900 to-slate-900 border-2 border-emerald-500 shadow-2xl shadow-emerald-950/40 ${isMobile ? '' : 'scale-102'}`
                   : 'bg-slate-900/90 border border-slate-800 shadow-lg'
               }`}
             >
@@ -293,7 +304,7 @@ export const PlansPricingPage: React.FC<PlansPricingPageProps> = ({
       </section>
 
       {/* Stripe Security Banner */}
-      <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <div className={`bg-slate-950 p-4 rounded-2xl border border-slate-800 flex gap-4 text-xs text-slate-400 ${isMobile ? 'flex-col items-start' : 'flex-col sm:flex-row items-center justify-between'}`}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#635BFF]/10 border border-[#635BFF]/30 flex items-center justify-center text-[#635BFF] shrink-0 font-black text-sm">
             Stripe
