@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   MapPin,
@@ -20,6 +20,7 @@ interface TrainerSearchProps {
   trainers: Trainer[];
   onStartMessage: (trainerId: string) => void;
   onSelectPlanForTrainer: (trainerId: string) => void;
+  zipRequest?: { zip: string; seq: number } | null;
 }
 
 const POPULAR_ZIPS = [
@@ -34,10 +35,18 @@ const POPULAR_ZIPS = [
 export const TrainerSearch: React.FC<TrainerSearchProps> = ({
   trainers,
   onStartMessage,
-  onSelectPlanForTrainer
+  onSelectPlanForTrainer,
+  zipRequest
 }) => {
-  const [zipInput, setZipInput] = useState<string>('90210');
-  const [activeZip, setActiveZip] = useState<string>('90210');
+  const [zipInput, setZipInput] = useState<string>(zipRequest?.zip || '90210');
+  const [activeZip, setActiveZip] = useState<string>(zipRequest?.zip || '90210');
+
+  useEffect(() => {
+    if (zipRequest?.zip) {
+      setZipInput(zipRequest.zip);
+      setActiveZip(zipRequest.zip);
+    }
+  }, [zipRequest]);
   const [locationFilter, setLocationFilter] = useState<'all' | LocationType>('all');
   const [maxRadius, setMaxRadius] = useState<number>(30);
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('all');

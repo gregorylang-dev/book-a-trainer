@@ -267,8 +267,8 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
               </div>
             </div>
 
-            {/* Stripe Card Form */}
-            <form onSubmit={handleProcessPayment} className="space-y-3">
+            {/* Stripe Card Form (Simulated Demo Checkout - autoComplete disabled) */}
+            <form onSubmit={handleProcessPayment} autoComplete="off" className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
                   Cardholder Name
@@ -276,6 +276,7 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
                 <input
                   id="stripe-name"
                   type="text"
+                  autoComplete="off"
                   value={cardholderName}
                   onChange={(e) => setCardholderName(e.target.value)}
                   placeholder="Full Name"
@@ -295,6 +296,7 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
                   <input
                     id="stripe-card-number"
                     type="text"
+                    autoComplete="off"
                     value={cardNumber}
                     onChange={(e) => handleCardNumberChange(e.target.value)}
                     placeholder="1234 5678 9012 3456"
@@ -309,6 +311,7 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
                   <input
                     id="stripe-expiry"
                     type="text"
+                    autoComplete="off"
                     maxLength={5}
                     value={expiry}
                     onChange={(e) => setExpiry(e.target.value)}
@@ -322,6 +325,7 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
                   <input
                     id="stripe-cvc"
                     type="text"
+                    autoComplete="off"
                     maxLength={4}
                     value={cvc}
                     onChange={(e) => setCvc(e.target.value)}
@@ -335,6 +339,7 @@ export const StripeCheckoutModal: React.FC<StripeCheckoutModalProps> = ({
                   <input
                     id="stripe-zip"
                     type="text"
+                    autoComplete="off"
                     maxLength={5}
                     value={zip}
                     onChange={(e) => setZip(e.target.value)}

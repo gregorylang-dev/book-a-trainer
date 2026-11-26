@@ -140,6 +140,21 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
       return;
     }
 
+    let resolvedAvatarUrl = avatarUrl;
+    if (customAvatarInput.trim()) {
+      try {
+        const parsedUrl = new URL(customAvatarInput.trim());
+        if (parsedUrl.protocol !== 'https:') {
+          alert('Custom profile image URL must use https://.');
+          return;
+        }
+        resolvedAvatarUrl = parsedUrl.toString();
+      } catch {
+        alert('Please provide a valid https:// URL for the custom profile image.');
+        return;
+      }
+    }
+
     const locationsSupported: LocationType[] = [];
     if (meetsAtHome) locationsSupported.push('home');
     if (meetsAtGym) locationsSupported.push('gym');
@@ -147,7 +162,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
     const newTrainer: Trainer = {
       id: 'tr-' + Date.now(),
       name: name.trim(),
-      avatarUrl: customAvatarInput.trim() || avatarUrl,
+      avatarUrl: resolvedAvatarUrl,
       headline: headline.trim() || 'Certified Personal Trainer & Movement Coach',
       primaryZip: primaryZip.trim() || '90210',
       city: city.trim() || 'Los Angeles',

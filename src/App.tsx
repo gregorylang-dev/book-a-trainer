@@ -67,6 +67,9 @@ export default function App() {
   // Tagged trainer when jumping to plans page
   const [preSelectedTrainerId, setPreSelectedTrainerId] = useState<string | null>(null);
 
+  // Target ZIP when jumping from Admin to Search
+  const [searchZipRequest, setSearchZipRequest] = useState<{ zip: string; seq: number } | null>(null);
+
   // Sync to localStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_TRAINERS, JSON.stringify(trainers));
@@ -209,6 +212,7 @@ export default function App() {
   };
 
   const handleViewTrainerInSearch = (zip: string) => {
+    setSearchZipRequest((prev) => ({ zip, seq: (prev?.seq ?? 0) + 1 }));
     handleSelectTab('search');
   };
 
@@ -246,6 +250,7 @@ export default function App() {
               trainers={trainers}
               onStartMessage={handleStartMessageWithTrainer}
               onSelectPlanForTrainer={handleSelectPlanForTrainer}
+              zipRequest={searchZipRequest}
             />
           )}
 
